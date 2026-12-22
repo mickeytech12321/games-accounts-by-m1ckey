@@ -24,6 +24,9 @@ function AuthPageInner() {
   // non-allowlisted values are ignored — never an open redirect.
   const returnTo = safeReturnTo(searchParams.get('return_to'));
   const [returning, setReturning] = useState(false);
+  // With a return_to, hold the form until we know whether a session already
+  // exists here — signed-in players bounce back without ever seeing it.
+  const [checkingReturn, setCheckingReturn] = useState(Boolean(returnTo));
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
 
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
@@ -62,7 +65,9 @@ function AuthPageInner() {
     if (!returnTo || !supabase) return;
     let active = true;
     void supabase.auth.getSession().then(({ data }) => {
-      if (active && data.session) bounceBack(data.session);
+      if (!active) return;
+      if (data.session) bounceBack(data.session);
+      else setCheckingReturn(false);
     });
     return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -174,6 +179,7 @@ function AuthPageInner() {
 
       <SupabaseNotice compact />
 
+      {!checkingReturn && !returning && (
       <div className="rounded-2xl border border-slate-800/90 bg-[#11182c] p-6 space-y-5">
         <div className="grid grid-cols-2 gap-1 rounded-xl border border-slate-800 bg-[#0b1222] p-1">
           <button
@@ -310,6 +316,7 @@ function AuthPageInner() {
           )}
         </div>
       </div>
+      )}
     </div>
   );
 }
