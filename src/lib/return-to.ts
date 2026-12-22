@@ -39,8 +39,11 @@ const ALLOWED_GAMES: AllowedGame[] = [
     previewHostPattern:
       /^khed3a-by-m1ckey[a-z0-9-]*-mickeytech12321s-projects\.vercel\.app$/,
   },
-  // Later, when Mickey says so:
-  // { origin: 'https://elso7ab-party-by-m1ckey.vercel.app', previewHostPattern: /^elso7ab-party-by-m1ckey[a-z0-9-]*-mickeytech12321s-projects\.vercel\.app$/ },
+  {
+    origin: 'https://elso7ab-party-by-m1ckey.vercel.app',
+    previewHostPattern:
+      /^elso7ab-party-by-m1ckey[a-z0-9-]*-mickeytech12321s-projects\.vercel\.app$/,
+  },
 ];
 
 /**
