@@ -7,8 +7,8 @@
  * `auth.setSession()` and strips from the address bar.
  *
  * return_to is validated against an allowlist of Mickey's own game origins
- * ONLY — anything else is ignored (no open redirect). Adding the other
- * games later = one more entry in ALLOWED_GAMES.
+ * ONLY — anything else is ignored (no open redirect). Adding another
+ * game later = one more entry in ALLOWED_GAMES.
  */
 
 interface AllowedGame {
@@ -34,8 +34,12 @@ const ALLOWED_GAMES: AllowedGame[] = [
     previewHostPattern:
       /^guess-the-number-by-m1ckey[a-z0-9-]*-mickeytech12321s-projects\.vercel\.app$/,
   },
+  {
+    origin: 'https://khed3a-by-m1ckey.vercel.app',
+    previewHostPattern:
+      /^khed3a-by-m1ckey[a-z0-9-]*-mickeytech12321s-projects\.vercel\.app$/,
+  },
   // Later, when Mickey says so:
-  // { origin: 'https://khed3a-by-m1ckey.vercel.app', previewHostPattern: /^khed3a-by-m1ckey[a-z0-9-]*-mickeytech12321s-projects\.vercel\.app$/ },
   // { origin: 'https://elso7ab-party-by-m1ckey.vercel.app', previewHostPattern: /^elso7ab-party-by-m1ckey[a-z0-9-]*-mickeytech12321s-projects\.vercel\.app$/ },
 ];
 
