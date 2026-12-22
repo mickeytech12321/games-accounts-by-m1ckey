@@ -1,0 +1,8 @@
+node_modules/
+.next/
+.env*.local
+.env-values.json
+.gtn-env.json
+.gtn-project.json
+*.tsbuildinfo
+next-env.d.ts
