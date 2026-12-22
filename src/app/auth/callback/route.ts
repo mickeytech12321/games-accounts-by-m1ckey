@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { authRequestOrigin, safeAuthNext } from '@/lib/auth-redirect';
+import { authRequestOrigin, isExternalDestination, safeAuthDestination } from '@/lib/auth-redirect';
+import { returnUrlWithSession } from '@/lib/return-to';
 import { authFlowId, googleCaptchaCookie, pkceVerifierCookie, verifyGoogleCaptchaTicket } from '@/lib/google-captcha';
 
 const emailMethods = new Set(['email/signup', 'otp', 'magiclink', 'recovery', 'invite', 'email_change']);
@@ -9,15 +10,31 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const origin = authRequestOrigin(request);
   const code = searchParams.get('code');
-  const safeNext = safeAuthNext(searchParams.get('next'));
+  // Internal path, or a validated external game URL (central-login return).
+  const destination = safeAuthDestination(searchParams.get('next'));
+  const external = isExternalDestination(destination);
   const isGoogle = searchParams.get('provider') === 'google';
   const flowId = authFlowId(searchParams.get('sb_flow_id'));
 
-  const redirect = (error?: 'captcha' | 'callback') => {
-    const url = new URL(error ? '/auth' : safeNext, origin);
+  const redirect = (error?: 'captcha' | 'callback', session?: { access_token: string; refresh_token: string }) => {
+    let url: URL;
     if (error) {
-      url.searchParams.set('next', safeNext);
+      url = new URL('/auth', origin);
+      // Preserve the return destination so the player can retry sign-in
+      // and still land back in the game (and its room).
+      if (external) url.searchParams.set('return_to', destination);
+      else url.searchParams.set('next', destination);
       url.searchParams.set('error', error);
+    } else if (external && session) {
+      // Session handoff to the game: fragment only, never the query string.
+      url = new URL(returnUrlWithSession(destination, session));
+    } else if (external) {
+      // No session to hand off (e.g. bare callback hit): send the player to
+      // sign in with the return destination preserved.
+      url = new URL('/auth', origin);
+      url.searchParams.set('return_to', destination);
+    } else {
+      url = new URL(destination, origin);
     }
     const response = NextResponse.redirect(url, { headers: { 'Cache-Control': 'no-store' } });
     if (isGoogle && flowId) {
@@ -38,7 +55,7 @@ export async function GET(request: Request) {
     if (!secret || !flowId) return redirect('captcha');
     const verifier = client.getCookie(pkceVerifierCookie(client.cookieName, flowId));
     const ticket = client.getCookie(googleCaptchaCookie(flowId));
-    if (!verifier || !ticket || !verifyGoogleCaptchaTicket(secret, { flowId, destination: safeNext, verifier }, ticket)) {
+    if (!verifier || !ticket || !verifyGoogleCaptchaTicket(secret, { flowId, destination, verifier }, ticket)) {
       return redirect('captcha');
     }
   }
@@ -56,5 +73,5 @@ export async function GET(request: Request) {
     }
   }
 
-  return client.commitCookies(redirect());
+  return client.commitCookies(redirect(undefined, data.session));
 }

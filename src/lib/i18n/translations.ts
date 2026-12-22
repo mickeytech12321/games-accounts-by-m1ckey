@@ -55,6 +55,8 @@ export const translations = {
       captchaUnavailable: 'التحقق مش متاح دلوقتي. حدّث الصفحة وحاول تاني.',
       callbackFailed: 'تسجيل الدخول ماكملش. حاول تاني.',
       checkEmailNotice: 'تم إنشاء الحساب! تحقق من بريدك الإلكتروني إذا كان التأكيد مفعلاً، أو سجّل الدخول الآن.',
+      returningToGame: 'إنت مسجّل دخولك أصلاً — بنرجعك للعبة…',
+      signInToContinue: 'سجّل دخولك عشان تكمل للعبة على طول.',
     },
     setup: {
       supabaseMissingTitle: 'إعداد Supabase مطلوب للحسابات',
@@ -118,6 +120,8 @@ export const translations = {
       captchaUnavailable: 'Verification is unavailable. Reload the page and try again.',
       callbackFailed: 'Sign-in could not be completed. Please try again.',
       checkEmailNotice: 'Account created! Check your email if confirmation is enabled, or sign in now.',
+      returningToGame: 'You are already signed in — taking you back to the game…',
+      signInToContinue: 'Sign in to continue straight to the game.',
     },
     setup: {
       supabaseMissingTitle: 'Supabase Configuration Required',

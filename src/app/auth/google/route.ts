@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { authCallbackUrl, authRequestOrigin, safeAuthNext } from '@/lib/auth-redirect';
+import { authCallbackUrl, authRequestOrigin, safeAuthDestination } from '@/lib/auth-redirect';
 import {
   authFlowId, googleCaptchaCookie, GOOGLE_CAPTCHA_TICKET_SECONDS,
   issueGoogleCaptchaTicket, pkceVerifierCookie,
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
 
   const sessionClient = await createSupabaseServerClient();
   if (!sessionClient) return NextResponse.json({ error: 'unavailable' }, { status: 503 });
-  const destination = safeAuthNext(typeof body?.next === 'string' ? body.next : null);
+  const destination = safeAuthDestination(typeof body?.next === 'string' ? body.next : null);
   const callback = new URL(authCallbackUrl(origin, destination));
   callback.searchParams.set('provider', 'google');
   const { data, error } = await sessionClient.supabase.auth.signInWithOAuth({

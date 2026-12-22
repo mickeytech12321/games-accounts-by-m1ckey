@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import type { EmailOtpType } from '@supabase/supabase-js';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { authRequestOrigin, safeAuthNext } from '@/lib/auth-redirect';
+import { authRequestOrigin, isExternalDestination, safeAuthDestination } from '@/lib/auth-redirect';
+import { returnUrlWithSession } from '@/lib/return-to';
 
 // Server-side confirmation for email links that carry a token_hash (magic link,
 // signup confirmation, recovery, invite, email change). The PKCE callback only
@@ -13,13 +14,23 @@ export async function GET(request: Request) {
   const origin = authRequestOrigin(request);
   const tokenHash = searchParams.get('token_hash');
   const type = searchParams.get('type');
-  const safeNext = safeAuthNext(searchParams.get('next'));
+  const destination = safeAuthDestination(searchParams.get('next'));
+  const external = isExternalDestination(destination);
 
-  const redirect = (error?: 'callback') => {
-    const url = new URL(error ? '/auth' : safeNext, origin);
+  const redirect = (error?: 'callback', session?: { access_token: string; refresh_token: string }) => {
+    let url: URL;
     if (error) {
-      url.searchParams.set('next', safeNext);
+      url = new URL('/auth', origin);
+      if (external) url.searchParams.set('return_to', destination);
+      else url.searchParams.set('next', destination);
       url.searchParams.set('error', error);
+    } else if (external && session) {
+      url = new URL(returnUrlWithSession(destination, session));
+    } else if (external) {
+      url = new URL('/auth', origin);
+      url.searchParams.set('return_to', destination);
+    } else {
+      url = new URL(destination, origin);
     }
     return NextResponse.redirect(url, { headers: { 'Cache-Control': 'no-store' } });
   };
@@ -35,5 +46,5 @@ export async function GET(request: Request) {
   });
   if (error || !data.session) return redirect('callback');
 
-  return client.commitCookies(redirect());
+  return client.commitCookies(redirect(undefined, data.session));
 }

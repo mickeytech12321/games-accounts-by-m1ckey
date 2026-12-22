@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { LogIn, UserPlus } from 'lucide-react';
 import { useApp } from '@/components/providers/AppProvider';
@@ -10,14 +10,20 @@ import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 import { AuthCaptcha } from '@/components/auth/AuthCaptcha';
 
 import { safeAuthNext, authCallbackUrl } from '@/lib/auth-redirect';
+import { returnUrlWithSession, safeReturnTo } from '@/lib/return-to';
 
 const captchaSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim();
 
 function AuthPageInner() {
-  const { t, language, supabaseConfigured } = useApp();
+  const { t, language, setLanguage, supabaseConfigured } = useApp();
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = safeAuthNext(searchParams.get('next'));
+  // Central-login return: a game sent the player here to sign in and go
+  // straight back (room code rides along in return_to's query). Invalid or
+  // non-allowlisted values are ignored — never an open redirect.
+  const returnTo = safeReturnTo(searchParams.get('return_to'));
+  const [returning, setReturning] = useState(false);
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
 
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
@@ -36,6 +42,31 @@ function AuthPageInner() {
   const [captchaAttempt, setCaptchaAttempt] = useState(0);
   const authInFlight = useRef(false);
   const blocked = loading || googleLoading || !supabaseConfigured || !captchaToken;
+
+  useEffect(() => {
+    const lang = searchParams.get('lang');
+    if (lang === 'ar' || lang === 'en') setLanguage(lang);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const bounceBack = (session: { access_token: string; refresh_token: string }) => {
+    if (!returnTo) return false;
+    setReturning(true);
+    window.location.assign(returnUrlWithSession(returnTo, session));
+    return true;
+  };
+
+  // Already signed in here + a game waiting: bounce back immediately,
+  // no form (the Google-like feel).
+  useEffect(() => {
+    if (!returnTo || !supabase) return;
+    let active = true;
+    void supabase.auth.getSession().then(({ data }) => {
+      if (active && data.session) bounceBack(data.session);
+    });
+    return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [returnTo]);
 
   const startProtectedAuth = () => {
     if (authInFlight.current) return false;
@@ -71,6 +102,10 @@ function AuthPageInner() {
           setError(err.message);
           return;
         }
+        if (returnTo) {
+          const { data: sessionData } = await supabase.auth.getSession();
+          if (sessionData.session && bounceBack(sessionData.session)) return;
+        }
         router.push(nextPath);
       } else {
         const { data, error: err } = await supabase.auth.signUp({
@@ -78,7 +113,7 @@ function AuthPageInner() {
           password,
           options: {
             captchaToken: captchaToken ?? undefined,
-            emailRedirectTo: authCallbackUrl(window.location.origin, nextPath),
+            emailRedirectTo: authCallbackUrl(window.location.origin, returnTo ?? nextPath),
             data: {
               full_name: displayName.trim() || email.split('@')[0],
               preferred_language: language,
@@ -90,7 +125,7 @@ function AuthPageInner() {
           return;
         }
         if (data.session) {
-          router.push(nextPath);
+          if (!bounceBack(data.session)) router.push(nextPath);
         } else {
           setNotice(t.auth.checkEmailNotice);
         }
@@ -108,7 +143,7 @@ function AuthPageInner() {
       const response = await fetch('/auth/google', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ captchaToken, next: nextPath }),
+        body: JSON.stringify({ captchaToken, next: returnTo ?? nextPath }),
       });
       const data = await response.json();
       if (!response.ok || typeof data.url !== 'string') {
@@ -128,8 +163,14 @@ function AuthPageInner() {
     <div className="mx-auto max-w-md space-y-6">
       <div className="space-y-1.5 text-center">
         <h1 className="text-2xl sm:text-3xl font-bold text-slate-50">{t.auth.title}</h1>
-        <p className="text-sm text-slate-400">{t.auth.subtitle}</p>
+        <p className="text-sm text-slate-400">{returnTo ? t.auth.signInToContinue : t.auth.subtitle}</p>
       </div>
+
+      {returning && (
+        <p role="status" className="rounded-xl border border-cyan-300/20 bg-cyan-400/10 p-3 text-center text-sm text-cyan-100">
+          {t.auth.returningToGame}
+        </p>
+      )}
 
       <SupabaseNotice compact />
 
