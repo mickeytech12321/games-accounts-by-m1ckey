@@ -19,6 +19,7 @@ export const translations = {
       profileCta: 'ملفي الشخصي',
       signedInAs: 'مسجّل دخولك باسم',
       gamesTitle: 'الألعاب اللي حسابك شغال عليها',
+      openGame: 'افتح اللعبة',
     },
     profile: {
       title: 'الملف الشخصي',
@@ -84,6 +85,7 @@ export const translations = {
       profileCta: 'My Profile',
       signedInAs: 'Signed in as',
       gamesTitle: 'Games your account works with',
+      openGame: 'Open game',
     },
     profile: {
       title: 'User Profile',

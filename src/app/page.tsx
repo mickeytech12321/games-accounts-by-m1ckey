@@ -3,21 +3,41 @@
 import React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Hash, HelpCircle, MessagesSquare, PartyPopper, User } from 'lucide-react';
+import { ArrowUpRight, Hash, HelpCircle, MessagesSquare, PartyPopper, User } from 'lucide-react';
 import { useApp } from '@/components/providers/AppProvider';
 import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 import { SupabaseNotice } from '@/components/ui/SupabaseNotice';
 import { profilePortraitUrl } from '@/lib/profile-avatars';
 
 const games = [
-  { name: 'Guess the Number', icon: Hash, color: 'bg-blue-500/15 text-blue-400' },
-  { name: 'Khed3a · خدعة', icon: HelpCircle, color: 'bg-fuchsia-500/15 text-fuchsia-400' },
-  { name: 'Question Roulette', icon: MessagesSquare, color: 'bg-amber-500/15 text-amber-400' },
-  { name: 'Elso7ab Party', icon: PartyPopper, color: 'bg-lime-500/15 text-lime-400' },
+  {
+    name: 'Guess the Number',
+    href: 'https://guess-the-number-by-m1ckey.vercel.app',
+    icon: Hash,
+    color: 'bg-blue-500/15 text-blue-400',
+  },
+  {
+    name: 'Khed3a · خدعة',
+    href: 'https://khed3a-by-m1ckey.vercel.app',
+    icon: HelpCircle,
+    color: 'bg-fuchsia-500/15 text-fuchsia-400',
+  },
+  {
+    name: 'Question Roulette',
+    href: 'https://question-roulette-by-m1ckey.vercel.app',
+    icon: MessagesSquare,
+    color: 'bg-amber-500/15 text-amber-400',
+  },
+  {
+    name: 'Elso7ab Party',
+    href: 'https://elso7ab-party-by-m1ckey.vercel.app',
+    icon: PartyPopper,
+    color: 'bg-lime-500/15 text-lime-400',
+  },
 ];
 
 export default function HomePage() {
-  const { t, user, profile, authLoading } = useApp();
+  const { t, language, user, profile, authLoading } = useApp();
   const portrait = profilePortraitUrl(profile?.avatar_seed);
 
   return (
@@ -73,17 +93,33 @@ export default function HomePage() {
       <section className="space-y-3">
         <h2 className="text-sm font-semibold text-slate-300">{t.home.gamesTitle}</h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {games.map(({ name, icon: Icon, color }) => (
-            <div
-              key={name}
-              className="flex items-center gap-3 rounded-2xl border border-slate-800/90 bg-[#11182c] p-4"
-            >
-              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${color}`}>
-                <Icon className="h-5 w-5" />
-              </span>
-              <span className="text-sm font-semibold text-slate-100">{name}</span>
-            </div>
-          ))}
+          {games.map(({ name, href, icon: Icon, color }) => {
+            // Signed in here? Go through the central-login bounce so the
+            // game opens already signed in, with no form. Signed out (or
+            // still checking)? Open the game directly — it can still be
+            // browsed, and it sends the player back here only when an
+            // account is actually needed.
+            const gameHref = user
+              ? `/auth?return_to=${encodeURIComponent(href)}&lang=${language}`
+              : href;
+            return (
+              <a
+                key={name}
+                href={gameHref}
+                aria-label={`${t.home.openGame}: ${name}`}
+                className="group flex items-center gap-3 rounded-2xl border border-slate-800/90 bg-[#11182c] p-4 transition-colors hover:border-blue-500/60 hover:bg-[#16203a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:bg-[#1a2745]"
+              >
+                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${color}`}>
+                  <Icon className="h-5 w-5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold text-slate-100">{name}</span>
+                  <span className="block text-xs text-slate-400">{t.home.openGame}</span>
+                </span>
+                <ArrowUpRight className="h-4 w-4 shrink-0 text-slate-500 transition-colors group-hover:text-blue-300 rtl:-scale-x-100" />
+              </a>
+            );
+          })}
         </div>
       </section>
     </div>
