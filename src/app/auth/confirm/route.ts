@@ -50,5 +50,5 @@ export async function GET(request: Request) {
     ? await gameHandoffUrl(destination, data.session.user.email, data.session)
     : undefined;
   if (external && !handoffUrl) return client.commitCookies(redirect('callback'));
-  return client.commitCookies(redirect(undefined, handoffUrl));
+  return client.commitCookies(redirect(undefined, handoffUrl ?? undefined));
 }
