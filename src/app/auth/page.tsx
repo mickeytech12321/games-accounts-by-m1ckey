@@ -10,7 +10,7 @@ import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 import { AuthCaptcha } from '@/components/auth/AuthCaptcha';
 
 import { safeAuthNext, authCallbackUrl } from '@/lib/auth-redirect';
-import { returnUrlWithSession, safeReturnTo } from '@/lib/return-to';
+import { safeReturnTo } from '@/lib/return-to';
 
 const captchaSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim();
 
@@ -52,10 +52,12 @@ function AuthPageInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const bounceBack = (session: { access_token: string; refresh_token: string }) => {
+  const bounceBack = () => {
     if (!returnTo) return false;
     setReturning(true);
-    window.location.assign(returnUrlWithSession(returnTo, session));
+    // The server mints a one-time token hash for the game's own session;
+    // this site's session tokens never leave this domain.
+    window.location.assign(`/auth/handoff?return_to=${encodeURIComponent(returnTo)}`);
     return true;
   };
 
@@ -66,7 +68,7 @@ function AuthPageInner() {
     let active = true;
     void supabase.auth.getSession().then(({ data }) => {
       if (!active) return;
-      if (data.session) bounceBack(data.session);
+      if (data.session) bounceBack();
       else setCheckingReturn(false);
     });
     return () => { active = false; };
@@ -109,7 +111,7 @@ function AuthPageInner() {
         }
         if (returnTo) {
           const { data: sessionData } = await supabase.auth.getSession();
-          if (sessionData.session && bounceBack(sessionData.session)) return;
+          if (sessionData.session && bounceBack()) return;
         }
         router.push(nextPath);
       } else {
@@ -130,7 +132,7 @@ function AuthPageInner() {
           return;
         }
         if (data.session) {
-          if (!bounceBack(data.session)) router.push(nextPath);
+          if (!bounceBack()) router.push(nextPath);
         } else {
           setNotice(t.auth.checkEmailNotice);
         }

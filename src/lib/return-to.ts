@@ -3,8 +3,14 @@
  *
  * A game sends the player here with `?return_to=<game URL>`; after sign-in
  * (or immediately, when already signed in) we bounce back to that URL with
- * the Supabase session in the URL fragment, which the game consumes via
- * `auth.setSession()` and strips from the address bar.
+ * a one-time magic-link token hash in the URL fragment. The game exchanges
+ * it via `auth.verifyOtp()` for its OWN session and strips the fragment.
+ *
+ * Why not hand over this site's session tokens? Every origin would then
+ * hold a copy of the same refresh token. With refresh-token rotation on,
+ * one origin refreshing twice makes another origin's copy stale, and using
+ * that stale copy revokes the whole session — the player gets asked to
+ * sign in again. A per-game session avoids that entirely.
  *
  * return_to is validated against an allowlist of Mickey's own game origins
  * ONLY — anything else is ignored (no open redirect). Adding another
@@ -72,7 +78,28 @@ export function safeReturnTo(value: string | null | undefined): string | null {
   return url.href;
 }
 
-/** Build the bounce-back URL with the session in the fragment (never query). */
+/**
+ * Build the bounce-back URL with a one-time token hash in the fragment
+ * (never the query string, so it stays out of server logs and referrers).
+ * The game calls `verifyOtp({ token_hash, type: 'magiclink' })`, which
+ * mints a session that belongs to that game alone.
+ */
+export function returnUrlWithTokenHash(returnTo: string, tokenHash: string): string {
+  const url = new URL(returnTo);
+  const fragment = new URLSearchParams({
+    sb_token_hash: tokenHash,
+    sb_type: 'magiclink',
+  });
+  url.hash = fragment.toString();
+  return url.href;
+}
+
+/**
+ * Legacy fallback, used only while the server-side handoff key is not
+ * configured yet: bounce back with this site's session in the fragment.
+ * Games still accept it during the transition, but it shares one refresh
+ * token across origins, so it must not become the permanent path.
+ */
 export function returnUrlWithSession(
   returnTo: string,
   session: { access_token: string; refresh_token: string },
