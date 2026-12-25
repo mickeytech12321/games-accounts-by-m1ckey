@@ -26,7 +26,8 @@ function AuthPageInner() {
   const [returning, setReturning] = useState(false);
   // With a return_to, hold the form until we know whether a session already
   // exists here — signed-in players bounce back without ever seeing it.
-  const [checkingReturn, setCheckingReturn] = useState(Boolean(returnTo));
+  const handoffFailed = searchParams.get('error') === 'handoff';
+  const [checkingReturn, setCheckingReturn] = useState(Boolean(returnTo) && !handoffFailed);
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
 
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
@@ -38,6 +39,7 @@ function AuthPageInner() {
   const [error, setError] = useState<string | null>(() => {
     const callbackError = searchParams.get('error');
     if (callbackError === 'captcha') return t.auth.captchaRequired;
+    if (callbackError === 'handoff') return t.auth.handoffFailed;
     return callbackError === 'callback' ? t.auth.callbackFailed : null;
   });
   const [notice, setNotice] = useState<string | null>(null);
@@ -64,7 +66,9 @@ function AuthPageInner() {
   // Already signed in here + a game waiting: bounce back immediately,
   // no form (the Google-like feel).
   useEffect(() => {
-    if (!returnTo || !supabase) return;
+    // After a failed handoff the player stays signed in here and retries
+    // manually — auto-bouncing would loop straight back into the failure.
+    if (!returnTo || !supabase || handoffFailed) return;
     let active = true;
     void supabase.auth.getSession().then(({ data }) => {
       if (!active) return;
@@ -280,6 +284,15 @@ function AuthPageInner() {
             <p role="alert" className="text-xs sm:text-sm text-rose-400">
               {error}
             </p>
+          )}
+          {handoffFailed && returnTo && (
+            <button
+              type="button"
+              onClick={() => bounceBack()}
+              className="w-full h-11 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-semibold text-white transition-colors"
+            >
+              {t.auth.handoffRetry}
+            </button>
           )}
           {notice && (
             <p className="text-xs sm:text-sm text-lime-300">{notice}</p>

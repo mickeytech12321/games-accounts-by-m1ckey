@@ -17,7 +17,7 @@ export async function GET(request: Request) {
   const destination = safeAuthDestination(searchParams.get('next'));
   const external = isExternalDestination(destination);
 
-  const redirect = (error?: 'callback', handoffUrl?: string) => {
+  const redirect = (error?: 'callback' | 'handoff', handoffUrl?: string) => {
     let url: URL;
     if (error) {
       url = new URL('/auth', origin);
@@ -47,8 +47,8 @@ export async function GET(request: Request) {
   if (error || !data.session) return redirect('callback');
 
   const handoffUrl = external
-    ? await gameHandoffUrl(destination, data.session.user.email, data.session)
+    ? await gameHandoffUrl(destination, data.session.user.email)
     : undefined;
-  if (external && !handoffUrl) return client.commitCookies(redirect('callback'));
+  if (external && !handoffUrl) return client.commitCookies(redirect('handoff'));
   return client.commitCookies(redirect(undefined, handoffUrl ?? undefined));
 }

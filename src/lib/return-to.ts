@@ -3,8 +3,11 @@
  *
  * A game sends the player here with `?return_to=<game URL>`; after sign-in
  * (or immediately, when already signed in) we bounce back to that URL with
- * a one-time magic-link token hash in the URL fragment. The game exchanges
- * it via `auth.verifyOtp()` for its OWN session and strips the fragment.
+ * a one-time magic-link token hash in the URL fragment, bound to that
+ * game's origin by a signed claim (sb_dest/sb_exp/sb_sig, see
+ * src/lib/handoff-claim.ts). The game verifies the claim, exchanges the
+ * token hash via `auth.verifyOtp()` for its OWN session and strips the
+ * fragment.
  *
  * Why not hand over this site's session tokens? Every origin would then
  * hold a copy of the same refresh token. With refresh-token rotation on,
@@ -66,7 +69,7 @@ export function safeReturnTo(value: string | null | undefined): string | null {
   } catch {
     return null;
   }
-  if (url.protocol !== 'https:') return null;
+  if (url.protocol !== 'https:' || url.port) return null;
   if (url.username || url.password) return null;
   const allowed = ALLOWED_GAMES.some(
     (game) =>
@@ -79,35 +82,46 @@ export function safeReturnTo(value: string | null | undefined): string | null {
 }
 
 /**
- * Build the bounce-back URL with a one-time token hash in the fragment
- * (never the query string, so it stays out of server logs and referrers).
- * The game calls `verifyOtp({ token_hash, type: 'magiclink' })`, which
- * mints a session that belongs to that game alone.
+ * Destination-bound signed claim fields carried in the fragment next
+ * to the token hash. Produced server-side by signHandoffClaim
+ * (src/lib/handoff-claim.ts); the destination game verifies sb_sig
+ * over `v1\n<sb_dest>\n<sb_exp>\n<sha256hex(sb_token_hash)>` with
+ * NEXT_PUBLIC_HANDOFF_VERIFY_KEY, checks sb_dest is its own origin
+ * and sb_exp has not passed, and only then calls verifyOtp.
  */
-export function returnUrlWithTokenHash(returnTo: string, tokenHash: string): string {
-  const url = new URL(returnTo);
-  const fragment = new URLSearchParams({
-    sb_token_hash: tokenHash,
-    sb_type: 'magiclink',
-  });
-  url.hash = fragment.toString();
-  return url.href;
+export interface HandoffClaimFields {
+  /** Destination origin the claim is bound to, e.g. https://khed3a-by-m1ckey.vercel.app */
+  dest: string;
+  /** Expiry, unix seconds (issuance + 600). */
+  exp: number;
+  /** base64url Ed25519 signature over the claim payload. */
+  sig: string;
 }
 
 /**
- * Legacy fallback, used only while the server-side handoff key is not
- * configured yet: bounce back with this site's session in the fragment.
- * Games still accept it during the transition, but it shares one refresh
- * token across origins, so it must not become the permanent path.
+ * Build the bounce-back URL with a one-time token hash plus its
+ * destination-bound signed claim in the fragment (never the query
+ * string, so they stay out of server logs and referrers). The claim
+ * is required — there is no unsigned variant of this URL. The game
+ * verifies the claim, then calls
+ * `verifyOtp({ token_hash, type: 'magiclink' })`, which mints a
+ * session that belongs to that game alone.
  */
-export function returnUrlWithSession(
+export function returnUrlWithTokenHash(
   returnTo: string,
-  session: { access_token: string; refresh_token: string },
+  tokenHash: string,
+  claim: HandoffClaimFields,
 ): string {
   const url = new URL(returnTo);
+  if (claim.dest !== url.origin) {
+    throw new Error('handoff claim destination does not match return_to origin');
+  }
   const fragment = new URLSearchParams({
-    sb_access_token: session.access_token,
-    sb_refresh_token: session.refresh_token,
+    sb_token_hash: tokenHash,
+    sb_type: 'magiclink',
+    sb_dest: claim.dest,
+    sb_exp: String(claim.exp),
+    sb_sig: claim.sig,
   });
   url.hash = fragment.toString();
   return url.href;

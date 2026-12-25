@@ -14,6 +14,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const origin = authRequestOrigin(request);
   const returnTo = safeReturnTo(searchParams.get('return_to'));
+  const lang = searchParams.get('lang');
 
   const redirect = (url: URL) =>
     NextResponse.redirect(url, {
@@ -25,27 +26,25 @@ export async function GET(request: Request) {
 
   if (!returnTo) return redirect(new URL('/profile', origin));
 
+  const redirectToSignIn = (error?: 'handoff') => {
+    const signIn = new URL('/auth', origin);
+    signIn.searchParams.set('return_to', returnTo);
+    if (lang === 'en' || lang === 'ar') signIn.searchParams.set('lang', lang);
+    if (error) signIn.searchParams.set('error', error);
+    return redirect(signIn);
+  };
+
   const client = await createSupabaseServerClient();
-  if (!client) return redirect(new URL('/auth', origin));
+  if (!client) return redirectToSignIn();
 
   // getUser validates the cookie session against Supabase (and refreshes
   // it when needed); getSession only reads what the cookie claims.
   const { data: userData } = await client.supabase.auth.getUser();
   const user = userData.user;
-  if (!user) {
-    const signIn = new URL('/auth', origin);
-    signIn.searchParams.set('return_to', returnTo);
-    return client.commitCookies(redirect(signIn));
-  }
+  if (!user) return client.commitCookies(redirectToSignIn());
 
-  const { data: sessionData } = await client.supabase.auth.getSession();
-  const destination = await gameHandoffUrl(returnTo, user.email, sessionData.session);
-  if (!destination) {
-    const signIn = new URL('/auth', origin);
-    signIn.searchParams.set('return_to', returnTo);
-    signIn.searchParams.set('error', 'callback');
-    return client.commitCookies(redirect(signIn));
-  }
+  const destination = await gameHandoffUrl(returnTo, user.email);
+  if (!destination) return client.commitCookies(redirectToSignIn('handoff'));
 
   return client.commitCookies(redirect(new URL(destination)));
 }

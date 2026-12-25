@@ -16,7 +16,7 @@ export async function GET(request: Request) {
   const isGoogle = searchParams.get('provider') === 'google';
   const flowId = authFlowId(searchParams.get('sb_flow_id'));
 
-  const redirect = (error?: 'captcha' | 'callback', handoffUrl?: string) => {
+  const redirect = (error?: 'captcha' | 'callback' | 'handoff', handoffUrl?: string) => {
     let url: URL;
     if (error) {
       url = new URL('/auth', origin);
@@ -75,8 +75,8 @@ export async function GET(request: Request) {
   }
 
   const handoffUrl = external
-    ? await gameHandoffUrl(destination, data.session.user.email, data.session)
+    ? await gameHandoffUrl(destination, data.session.user.email)
     : undefined;
-  if (external && !handoffUrl) return client.commitCookies(redirect('callback'));
+  if (external && !handoffUrl) return client.commitCookies(redirect('handoff'));
   return client.commitCookies(redirect(undefined, handoffUrl ?? undefined));
 }

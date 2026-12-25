@@ -100,7 +100,7 @@ export default function HomePage() {
             // browsed, and it sends the player back here only when an
             // account is actually needed.
             const gameHref = user
-              ? `/auth?return_to=${encodeURIComponent(href)}&lang=${language}`
+              ? `/auth/handoff?return_to=${encodeURIComponent(href)}&lang=${language}`
               : href;
             return (
               <a
